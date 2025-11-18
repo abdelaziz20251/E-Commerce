@@ -95,16 +95,17 @@ class ProductCreateUpdateSerializer(serializers.ModelSerializer):
     
     # Optional fields for flexibility
     slug = serializers.SlugField(required=False, allow_blank=True)
-    sku = serializers.CharField(required=False, allow_blank=True)
+    # SKU is generated server-side; make it read-only so clients can't submit blank values
+    sku = serializers.CharField(read_only=True)
     tags = serializers.JSONField(required=False)
     technical_specs = serializers.JSONField(required=False)
     
     class Meta:
         model = Product
         fields = ['category', 'name', 'slug', 'description', 'price', 'discount_percentage',
-                  'shipping_fee', 'stock', 'sku', 'brand', 'weight', 'tags', 'technical_specs',
-                  'refund_policy', 'image_url', 'thumbnail_url', 'is_active', 'is_featured',
-                  'deletion_requested', 'deletion_requested_at']
+              'shipping_fee', 'stock', 'sku', 'brand', 'weight', 'tags', 'technical_specs',
+              'refund_policy', 'image_url', 'thumbnail_url', 'is_active', 'is_featured',
+              'deletion_requested', 'deletion_requested_at']
         read_only_fields = ['deletion_requested', 'deletion_requested_at']
     
     def validate_price(self, value):

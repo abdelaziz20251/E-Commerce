@@ -1,4 +1,4 @@
-from django.db import models
+from django.db import models, IntegrityError
 from django.conf import settings
 from django.utils.text import slugify
 import uuid
@@ -124,11 +124,29 @@ class Product(models.Model):
         if not self.slug:
             self.slug = self.generate_unique_slug()
         
-        # Auto-generate SKU only on creation (when pk is None)
-        if not self.pk and not self.sku:
+        # Auto-generate SKU whenever it's missing/blank.
+        # This covers creates and accidental blanking in admin or API.
+        if not self.sku:
             self.sku = self.generate_sku()
-        
-        super().save(*args, **kwargs)
+        # Try saving and retry SKU generation on unique constraint failure
+        attempts = 0
+        max_attempts = 5
+        while True:
+            try:
+                super().save(*args, **kwargs)
+                break
+            except IntegrityError as e:
+                # If SKU unique constraint failed, regenerate SKU and retry
+                msg = str(e)
+                if 'products.sku' in msg or 'UNIQUE constraint failed: products.sku' in msg or 'sku' in msg:
+                    attempts += 1
+                    if attempts >= max_attempts:
+                        # give up after several attempts
+                        raise
+                    self.sku = self.generate_sku()
+                    continue
+                # unknown integrity error -> re-raise
+                raise
     
     def generate_unique_slug(self):
         """Generate a unique slug from product name."""
